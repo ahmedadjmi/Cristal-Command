@@ -1,0 +1,366 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Crystal Command</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A playable fantasy board game against a computer rival. Summon skeletons or winged warriors, send them to defend or attack three crystals, cast one spell a turn, and watch them fight on their own. Auto-battler meets tactics board game.">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* single night-battlefield look; board on the left, orders on the right, stacked on phones */
+:root{color-scheme:dark;--bg:#0d0a17;--panel:#181329;--line:#362b58;--text:#efeaf9;--dim:#aaa1c4;--bone:#a97bff;--sky:#f3c453;--mine:var(--bone);--them:var(--sky);--red:#ff6b6b;--tile:#241d3b;--tile2:#2b2346;--stone:#4a4560}
+body[data-side="1"]{--mine:var(--sky);--them:var(--bone)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 Inter,system-ui,sans-serif}
+[hidden]{display:none!important}
+.wrap{max-width:1100px;margin:0 auto;padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:minmax(0,600px) minmax(0,1fr);gap:16px}
+@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr)}}
+h1,h2{font-family:Cinzel,serif;margin:0 0 8px}h1{font-size:30px}h3{font-size:12.5px;color:var(--dim);margin:14px 0 6px}
+button{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer}
+button:disabled{opacity:.38;cursor:default}button:focus-visible{outline:2px solid #fff;outline-offset:1px}button.on{border-color:var(--mine);box-shadow:inset 0 0 0 2px var(--mine)}
+.bar{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;font-variant-numeric:tabular-nums}
+.boardbox{position:relative}
+#board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;background:#07050d;padding:4px;border:1px solid var(--line);border-radius:8px;touch-action:manipulation;position:relative}
+.ov{position:absolute;left:4px;top:4px;width:calc(100% - 8px);height:calc(100% - 8px);pointer-events:none;z-index:4}
+.ar{stroke:var(--mine);stroke-width:.07;stroke-dasharray:.16 .12;opacity:.8;stroke-linecap:round}.ar.hot{stroke:#fff;stroke-width:.1;opacity:1}
+.gc{fill:none;stroke:#fff;stroke-width:.07;stroke-dasharray:.12 .1}
+.cell{position:relative;aspect-ratio:1;padding:0;background:var(--tile);border:0;border-radius:3px;min-width:0}
+.cell.alt{background:var(--tile2)}
+.cell.ruin{background:var(--stone) repeating-linear-gradient(35deg,#0000 0 9px,#0006 9px 12px)}
+.cell.crystal{background:radial-gradient(circle,#8d86ad66,#0000 70%),var(--tile)}.cell.own0{background:radial-gradient(circle,#a97bffaa,#0000 75%),var(--tile)}.cell.own1{background:radial-gradient(circle,#f3c453aa,#0000 75%),var(--tile)}
+.gem{position:absolute;left:36%;top:36%;width:28%;height:28%;transform:rotate(45deg);background:#c9c4de;border:2px solid #120c1f}.own0 .gem{background:var(--bone)}.own1 .gem{background:var(--sky)}
+.cn{position:absolute;left:0;right:0;top:1px;text-align:center;font-size:clamp(8px,1.6vw,10px);color:#fff9}
+.pc{position:absolute;inset:0;display:block;filter:drop-shadow(0 3px 2px #000a)}.pc svg{width:100%;height:100%;display:block}
+.pc.s0{filter:drop-shadow(0 0 5px #8b5cf6)}.pc.s1{filter:drop-shadow(0 0 5px #e9b640)}.pc.ghost{opacity:.6}
+.hp,.atk,.gl{position:absolute;font:600 clamp(10px,2vw,13px) Inter,sans-serif;font-style:normal;min-width:1.5em;text-align:center;border-radius:4px;background:#000d;border:1px solid #fff4}
+.hp{left:1px;bottom:1px;color:#8ef0a0}.atk{right:1px;bottom:1px;color:#ffb199}.gl{right:1px;top:1px;color:#fff;min-width:1.3em}
+.tag{position:absolute;top:0;left:0;right:0;font:600 10px Inter,sans-serif;text-align:center;background:#000a;font-style:normal}
+.fl{position:absolute;left:0;right:0;top:34%;z-index:5;text-align:center;font:800 clamp(13px,3vw,20px) Inter,sans-serif;font-style:normal;color:#ff9a9a;text-shadow:0 0 4px #000,0 0 3px #000}
+.wall{position:absolute;inset:14%;border-radius:4px;border:2px solid #fff8;background:repeating-linear-gradient(45deg,#fff3 0 4px,#0004 4px 8px)}
+.trap{position:absolute;left:3px;top:0;font-style:normal;color:#ffd36b;font-size:clamp(13px,2.8vw,20px)}
+.cell.move::after{content:"";position:absolute;inset:36%;border-radius:50%;background:var(--mine);opacity:.85}
+.cell.target{outline:3px solid var(--red);outline-offset:-3px;background:#3e1b2b}
+.cell.sel{outline:3px solid #fff;outline-offset:-3px}.cell.last{box-shadow:inset 0 0 0 2px #fff8}
+.side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.who{font:800 20px Cinzel,serif}
+.scale{position:relative;height:14px;background:#000;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin:6px 0 3px}
+.scale::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:#fff}
+#fill{position:absolute;top:0;bottom:0;transition:.4s}#fill.me{background:var(--mine)}#fill.them{background:var(--them)}
+#stat{display:flex;gap:4px 14px;flex-wrap:wrap;margin-top:6px;color:var(--dim)}#stat b{color:var(--text)}
+#info{min-height:52px}
+.btns{display:flex;gap:6px;flex-wrap:wrap}#confirm:not(:empty){margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+#spells button{flex:1 1 90px;text-align:left}#spells small,#summons small,.panel small{display:block;color:var(--dim);font-size:11.5px}
+#summons{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
+#summons button{padding:4px;line-height:1.2}#summons svg{width:44px;height:44px}#summons b{display:block;font-size:11.5px}
+.fine{color:var(--dim);font-size:12px;margin:4px 0;flex-basis:100%}
+ul#log{margin:0;padding-left:28px;max-height:150px;overflow:auto;color:var(--dim);font-size:12.5px}
+.over{position:fixed;inset:0;z-index:20;background:#07050ee8;overflow:auto;display:flex;padding:16px}
+.panel{margin:auto;width:100%;max-width:620px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px}
+.armies,.seg{display:flex;gap:8px;flex-wrap:wrap}.armies button,.seg button{flex:1 1 160px;text-align:left}
+.armies .pc{position:relative;display:block;width:90px;height:90px;margin:auto}
+.how{padding-left:20px;color:var(--dim)}.how b{color:var(--text)}
+.go{background:var(--mine);color:#140c24;border:0;font:800 16px Cinzel,serif;padding:11px 22px}
+#coach{grid-column:1/-1;border-color:var(--mine);position:sticky;top:0;z-index:6;background:#1d1635}#coach p{margin:6px 0}#coach .cs{color:var(--mine)}
+.hl{outline:3px solid #fff!important;outline-offset:-3px;animation:pl 1s infinite alternate}.cell.hl::after{opacity:1!important}
+@keyframes pl{to{outline-color:#fff3}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<div class="wrap">
+ <div id="coach" class="card" hidden></div>
+ <main><div class="boardbox"><div id="board" aria-label="Game board"></div></div></main>
+ <aside class="side">
+  <div class="card"><div class="bar"><span class="who" id="who"></span><span id="round"></span></div>
+   <div class="scale" role="img" aria-label="Soul Scale"><div id="fill"></div></div><div class="bar"><b>Soul Scale</b><span id="scv"></span></div><div id="stat"></div></div>
+  <div class="card"><div id="info" aria-live="polite"></div><div id="confirm"></div></div>
+  <div id="summons"></div>
+  <div class="btns" id="spells"></div>
+  <div class="btns"><button id="endturn" class="go">End turn: fight</button><button id="menu">Menu</button></div>
+  <ul class="card" id="log"></ul>
+ </aside>
+</div>
+<div class="over" id="end" hidden></div>
+<div class="over" id="start" hidden></div>
+<script>
+const N=7,sq=(c,r)=>r*7+c,C=s=>s%7,R=s=>(s/7)|0;
+const RUIN=new Set([sq(2,2),sq(4,4)]),CRY=[sq(1,3),sq(3,3),sq(5,3)],CNAME=['Left','Middle','Right'];
+const T={
+ soldier:{s:0,cost:2,hp:4,a:2,spd:1,rg:1,name:'Soldier',desc:'Rises once after it falls.'},
+ shield:{s:0,cost:3,hp:8,a:1,spd:1,rg:1,name:'Tomb Shield',desc:'Friends next to it take 1 less damage.'},
+ hound:{s:0,cost:2,hp:3,a:2,spd:3,rg:1,name:'Marrow Hound',desc:'Very fast. Fragile.'},
+ archer:{s:0,cost:3,hp:3,a:2,spd:1,rg:3,min:2,name:'Grave Archer',desc:'Shoots from 2 or 3 squares. Cannot hit a neighbor.'},
+ squire:{s:1,cost:2,hp:4,a:2,spd:2,rg:1,name:'Squire',desc:'Quick and steady.'},
+ guard:{s:1,cost:3,hp:9,a:1,spd:1,rg:1,name:'Mirror Guard',desc:'Sends 1 damage back to attackers.'},
+ hawk:{s:1,cost:3,hp:3,a:2,spd:3,rg:1,fly:1,name:'Dawnhawk',desc:'Flies over walls and summons.'},
+ prism:{s:1,cost:3,hp:3,a:2,spd:1,rg:3,min:1,name:'Prism Archer',desc:'Shoots up to 3 squares.'}};
+const KINDS=[['soldier','shield','hound','archer'],['squire','guard','hawk','prism']];
+const SPELLS=[
+ {fire:['Soul Fire',3,'2 damage to every enemy in a 3 × 3 area.'],boost:['Black Curse',1,'Your summon gets +2 attack but takes +1 damage until your next turn.'],wall:['Bone Wall',2,'Block an empty square until your next turn.'],trap:['Grave Trap',2,'Hidden. The first enemy to step on it takes 3 damage and stops.']},
+ {fire:['Sunburst',3,'2 damage to every enemy in a 3 × 3 area.'],boost:['Mend',1,'Heal your summon by 3. It has 1 less attack this turn.'],wall:['Glass Wall',2,'Block an empty square until your next turn.'],trap:['Light Snare',2,'Hidden. The first enemy to step on it takes 3 damage and stops.']}];
+const CFG={income:4,cap:8,max:6,win:8,limit:15,behind:1,second:2};
+const cheb=(a,b)=>Math.max(Math.abs(C(a)-C(b)),Math.abs(R(a)-R(b)));
+const on=(c,r)=>c>=0&&c<7&&r>=0&&r<7;
+const NB=[];for(let i=0;i<49;i++){const l=[];for(const[dx,dy]of[[0,1],[0,-1],[1,0],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]])if(on(C(i)+dx,R(i)+dy))l.push(sq(C(i)+dx,R(i)+dy));NB.push(l);}
+const mk=(g,t,at,goal)=>({id:g.id++,t,at,hp:T[t].hp,goal,boost:0,weak:0,back:0});
+function newGame(first=0){const g={p:[],en:[0,0],own:[-1,-1,-1],sc:0,side:first,first,turn:[0,0],walls:[],traps:[],win:null,why:'',id:1,ordersLeft:2,spellUsed:0};
+ g.en[1-first]=CFG.second;startTurn(g);return g;}
+const clone=g=>({...g,p:g.p.map(q=>({...q})),en:g.en.slice(),own:g.own.slice(),turn:g.turn.slice(),walls:g.walls.map(w=>({...w})),traps:g.traps.map(w=>({...w}))});
+const at=(g,x)=>g.p.find(p=>p.at===x);
+const blocked=(g,x)=>RUIN.has(x)||g.walls.some(w=>w.at===x)||!!at(g,x);
+// goal: 0..2 = the crystal to go to
+const goalSq=(g,p)=>CRY[p.goal];
+function canHit(t,from,to){const d=cheb(from,to);return d>=(T[t].min||1)&&d<=T[t].rg;}
+function distMap(g,p){ // steps to a square from which the goal is reached
+ const target=goalSq(g,p),dist=new Array(49).fill(99),q=[];
+ const seed=x=>{dist[x]=0;q.push(x);};
+ const other=at(g,target);
+ if(!other||other===p)seed(target);else for(const n of NB[target])if(!RUIN.has(n))seed(n);
+ for(let i=0;i<q.length;i++){const x=q[i];for(const n of NB[x]){if(dist[n]<99||RUIN.has(n))continue;
+   if(!T[p.t].fly){if(g.walls.some(w=>w.at===n))continue;const o=at(g,n);if(o&&o!==p&&T[o.t].s!==T[p.t].s)continue;}
+   dist[n]=dist[x]+1;q.push(n);}}
+ return dist;}
+function route(g,p){ // squares walked this turn
+ const t=T[p.t];const dist=distMap(g,p),path=[];let cur=p.at;
+ // a summon already next to an enemy stops to fight unless it can fly
+ if(!t.fly&&g.p.some(e=>T[e.t].s!==t.s&&cheb(e.at,p.at)===1))return[];
+ if(cur===CRY[p.goal])return[];
+ for(let step=0;step<t.spd;step++){let best=null;
+  for(const n of NB[cur]){if(RUIN.has(n))continue;if(!t.fly&&blocked(g,n))continue;if(dist[n]<(best===null?dist[cur]:dist[best]))best=n;}
+  if(best===null)break;cur=best;path.push(cur);
+  if(dist[cur]===0)break;
+  if(!t.fly&&g.p.some(e=>T[e.t].s!==t.s&&cheb(e.at,cur)===1))break;}
+ while(path.length&&blocked(g,path[path.length-1]))path.pop(); // flyers must land on a free square
+ return path;}
+function damage(g,q,n,ev,kind){
+ if(q.boost==='curse')n+=1;
+ if(g.p.some(s=>s.t==='shield'&&s!==q&&T[q.t].s===0&&cheb(s.at,q.at)===1))n=Math.max(1,n-1);
+ q.hp-=n;ev&&ev.push({k:kind||'hit',at:q.at,n});
+ if(q.hp<=0){if(q.t==='soldier'&&!q.back){q.back=1;q.hp=1;ev&&ev.push({k:'rise',at:q.at});return;}
+  g.p.splice(g.p.indexOf(q),1);ev&&ev.push({k:'die',at:q.at,t:q.t});}}
+function atkOf(p){let a=T[p.t].a;if(p.boost==='curse')a+=2;if(p.weak)a-=1;return a;}
+function actOne(g,p,ev){ // move then strike
+ const s=T[p.t].s,path=route(g,p);
+ if(path.length){const from=p.at;let end=from;const walked=[];
+  for(const x of path){walked.push(x);end=x;const i=g.traps.findIndex(tr=>tr.at===x&&tr.side!==s);
+   if(i>=0&&!T[p.t].fly){g.traps.splice(i,1);p.at=x;ev&&ev.push({k:'move',id:p.id,from,path:walked.slice()});damage(g,p,3,ev,'trap');break;}}
+  if(g.p.includes(p)&&p.at===from){p.at=end;ev&&ev.push({k:'move',id:p.id,from,path:walked});}
+  if(!g.p.includes(p))return;
+  // flyers trigger a trap only where they land
+  if(T[p.t].fly){const i=g.traps.findIndex(tr=>tr.at===p.at&&tr.side!==s);if(i>=0){g.traps.splice(i,1);damage(g,p,3,ev,'trap');if(!g.p.includes(p))return;}}}
+ const ci=CRY.indexOf(p.at);if(ci>=0&&g.own[ci]!==s){g.own[ci]=s;ev&&ev.push({k:'take',at:p.at,s});}
+ const foes=g.p.filter(e=>T[e.t].s!==s&&canHit(p.t,p.at,e.at));
+ if(foes.length){const a=atkOf(p),goal=goalSq(g,p);
+  foes.sort((x,y)=>(y.hp<=a)-(x.hp<=a)||(y.at===goal)-(x.at===goal)||x.hp-y.hp);
+  const q=foes[0];ev&&ev.push({k:'strike',from:p.at,at:q.at,a:p.t,b:q.t});const back=q.t==='guard';damage(g,q,a,ev);if(back&&g.p.includes(p))damage(g,p,1,ev);}}
+const order=(g,s)=>g.p.filter(p=>T[p.t].s===s).sort((a,b)=>cheb(a.at,goalSq(g,a))-cheb(b.at,goalSq(g,b))||a.id-b.id).map(p=>p.id);
+function resolve(g,ev){const s=g.side;for(const id of order(g,s)){const p=g.p.find(q=>q.id===id);if(p&&g.win===null)actOne(g,p,ev);}}
+function startTurn(g){const s=g.side;g.turn[s]++;g.ordersLeft=2;g.spellUsed=0;
+ g.walls=g.walls.filter(w=>w.side!==s);
+ for(const p of g.p)if(T[p.t].s===s){p.boost=0;p.weak=0;}
+ const mine=g.own.filter(o=>o===s).length,theirs=g.own.filter(o=>o===1-s).length;
+ if(mine){g.sc+=s?-mine:mine;if(Math.abs(g.sc)>=CFG.win&&g.win===null){g.win=g.sc>0?0:1;g.why='scale';}}
+ g.en[s]=Math.min(CFG.cap,g.en[s]+CFG.income+(mine<theirs?CFG.behind:0));}
+function endTurn(g,ev){ if(g.win!==null)return;resolve(g,ev);finishTurn(g);}
+function finishTurn(g){if(g.win!==null)return;
+ if(g.turn[0]>=CFG.limit&&g.turn[1]>=CFG.limit&&g.sc!==0){g.win=g.sc>0?0:1;g.why='limit';return;}
+ if(g.turn[0]>=CFG.limit+15){g.win=count(g,0)>=count(g,1)?0:1;g.why='limit';return;}
+ g.side=1-g.side;startTurn(g);}
+function homeCells(g,s){const out=new Set();for(let c=0;c<7;c++)out.add(sq(c,s?6:0)),out.add(sq(c,s?5:1));
+ g.own.forEach((o,i)=>{if(o===s)for(const n of NB[CRY[i]])out.add(n);});
+ return[...out].filter(x=>!blocked(g,x)&&!g.traps.some(t=>t.at===x&&t.side===s));}
+const count=(g,s)=>g.p.filter(p=>T[p.t].s===s).length;
+const canSummon=(g,k)=>T[k].s===g.side&&g.en[g.side]>=T[k].cost&&count(g,g.side)<CFG.max;
+function spellTargets(g,k){const s=g.side;if(g.spellUsed||g.en[s]<SPELLS[s][k][1])return[];
+ if(k==='fire'){const o=[];for(let x=0;x<49;x++)if(g.p.some(e=>T[e.t].s!==s&&cheb(e.at,x)<=1))o.push(x);return o;}
+ if(k==='boost')return g.p.filter(p=>T[p.t].s===s&&!p.boost&&(s===0||p.hp<T[p.t].hp)).map(p=>p.at);
+ const o=[];for(let x=0;x<49;x++)if(!blocked(g,x)&&!CRY.includes(x)&&!g.traps.some(t=>t.at===x&&t.side===s))o.push(x);return o;}
+function apply(g,a,ev){const s=g.side;
+ if(a.k==='summon'){g.en[s]-=T[a.t].cost;g.p.push(mk(g,a.t,a.at,a.goal));ev&&ev.push({k:'summon',at:a.at,t:a.t});return;}
+ if(a.k==='order'){g.p.find(p=>p.id===a.id).goal=a.goal;g.ordersLeft--;return;}
+ const k=a.spell;g.en[s]-=SPELLS[s][k][1];g.spellUsed=1;ev&&ev.push({k:'spell',spell:k,at:a.at,s});
+ if(k==='fire'){for(const e of g.p.filter(e=>T[e.t].s!==s&&cheb(e.at,a.at)<=1))if(g.win===null)damage(g,e,2,ev);}
+ else if(k==='boost'){const p=at(g,a.at);if(s===0)p.boost='curse';else{p.hp=Math.min(T[p.t].hp,p.hp+3);p.weak=1;p.boost='mend';}}
+ else if(k==='wall')g.walls.push({at:a.at,side:s});
+ else g.traps.push({at:a.at,side:s});}
+/* ---- computer rival ---- */
+function evaluate(g,s){if(g.win!==null)return g.win===s?1e6:-1e6;const o=1-s;let v=(s?-g.sc:g.sc)*6;
+ for(const p of g.p){const sg=T[p.t].s===s?1:-1,t=T[p.t];
+  v+=sg*(t.cost*2.2)*(0.45+0.55*p.hp/t.hp);
+  v-=sg*cheb(p.at,goalSq(g,p))*0.8;}
+ for(let i=0;i<3;i++){if(g.own[i]===s)v+=14;else if(g.own[i]===o)v-=14;
+  const h=at(g,CRY[i]);if(h)v+=T[h.t].s===s?5:-5;}
+ return v;}
+// look: my summons fight, then the enemy's summons fight back (enemy traps are hidden from me)
+function look(g,s){const c=clone(g);c.traps=c.traps.filter(t=>t.side===s);endTurn(c);if(c.win===null)endTurn(c);return evaluate(c,s)+g.en[s]*1.3;}
+function candidates(g,rnd){const s=g.side,out=[];
+ const pick=(l,n)=>{const a=l.slice();for(let i=a.length-1;i>0;i--){const j=(rnd()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];}return a.slice(0,n);};
+ const home=homeCells(g,s);
+ for(const k of KINDS[s])if(canSummon(g,k))for(let goal=0;goal<3;goal++){
+  const t=CRY[goal];const near=home.slice().sort((a,b)=>cheb(a,t)-cheb(b,t)||Math.abs(C(a)-3)-Math.abs(C(b)-3));
+  for(const x of near.slice(0,2))out.push({k:'summon',t:k,at:x,goal});}
+ if(g.ordersLeft)for(const p of g.p)if(T[p.t].s===s)for(let goal=0;goal<3;goal++)if(goal!==p.goal)out.push({k:'order',id:p.id,goal});
+ for(const k of['fire','boost'])for(const x of spellTargets(g,k))out.push({k:'spell',spell:k,at:x});
+ const foes=g.p.filter(e=>T[e.t].s!==s);
+ const path=new Set();for(const e of foes)for(const x of route(g,e))path.add(x);
+ for(const k of['wall','trap']){const t=spellTargets(g,k);for(const x of pick(t.filter(x=>path.has(x)),6))out.push({k:'spell',spell:k,at:x});}
+ return out;}
+function plan(g,level,rnd){const c=clone(g),acts=[];c.traps=c.traps.filter(t=>t.side===c.side);const s=c.side;
+ const noise=level==='easy'?22:1.5;
+ for(let i=0;i<10&&c.win===null;i++){let base=look(c,s),best=null;
+  for(const a of candidates(c,rnd)){const d=clone(c);apply(d,a);let v=look(d,s)+(rnd()-.5)*noise;
+   if(a.k==='summon')v+=3;
+   if(!best||v>best.v)best={a,v};}
+  if(!best||best.v<=base+0.2)break;apply(c,best.a);acts.push(best.a);
+  if(level==='easy'&&acts.length>=2)break;}
+ return acts;}
+if(typeof module!=='undefined')module.exports={T,CFG,KINDS,SPELLS,CRY,newGame,clone,apply,endTurn,plan,sq,route,count,spellTargets,homeCells};
+
+/* Original figures, 100x100. Bone army: jagged bone, iron, violet fire. Skyborn: tall, winged, gold glass. */
+const ART=(()=>{
+const BN='#e9e2cf',BD='#a99f88',IR='#453b5e',VI='#b07cff',CL='#2a1f45',RU='#8a6a52';
+const WH='#f6f8ff',WS='#b9c8ee',GD='#eebc4a',GS='#b98524',GL='#8fdcff',SK='#f2cfae',BL='#3f5c9e';
+const p=(d,f,s='#120c1f',w=2)=>`<path d="${d}" fill="${f}" stroke="${s}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+const l=(d,c,w=4)=>`<path d="${d}" fill="none" stroke="#120c1f" stroke-width="${w+2.5}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const c=(x,y,r,f,s='#120c1f',w=2)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" stroke="${s}" stroke-width="${w}"/>`;
+const skull=(x,y,k=1)=>`<g transform="translate(${x} ${y}) scale(${k})">${p('M-12 -2C-12 -20 12 -20 12 -2L9 4L7 11L-7 11L-9 4Z',BN)}${p('M-8 -2L-2 -1L-4 4L-8 3Z','#120c1f')}${p('M8 -2L2 -1L4 4L8 3Z','#120c1f')}${c(-5,1,1.6,VI,'none')}${c(5,1,1.6,VI,'none')}<path d="M-3 7V11M0 7V11M3 7V11" stroke="#120c1f" stroke-width="1.2"/></g>`;
+const ribs=(y=42)=>l(`M50 ${y}V${y+26}`,BD,4)+l(`M38 ${y+5}Q50 ${y+11} 62 ${y+5}M39 ${y+12}Q50 ${y+18} 61 ${y+12}M42 ${y+19}Q50 ${y+24} 58 ${y+19}`,BN,3);
+const legs=()=>l('M47 68L40 81L43 93M53 68L61 81L58 93',BN,4);
+const wing=(x,y,dir,k=1,f=WH)=>`<g transform="translate(${x} ${y}) scale(${dir*k} ${k})">${p('M0 0C10 -24 28 -30 42 -28C36 -22 38 -18 32 -14C38 -12 34 -5 27 -4C32 0 26 7 19 6C22 12 14 17 8 14C8 20 2 20 0 16Z',f)}<path d="M4 2C14 -12 24 -18 34 -22M5 7C13 -1 20 -5 27 -8M5 12C9 8 14 5 20 3" fill="none" stroke="${WS}" stroke-width="1.6"/></g>`;
+const wings=(y,k,f)=>wing(42,y,-1,k,f)+wing(58,y,1,k,f);
+const head=(x,y,hair)=>`${c(x,y,9,SK)}${p(`M${x-10} ${y-1}C${x-10} ${y-16} ${x+10} ${y-16} ${x+10} ${y-1}C${x+4} ${y-7} ${x-4} ${y-7} ${x-10} ${y-1}Z`,hair)}<path d="M${x-5} ${y+1}h3M${x+2} ${y+1}h3" stroke="${BL}" stroke-width="2"/>`;
+const body=(f=WH,trim=GD)=>p('M39 42L61 42L57 66L43 66Z',f)+p('M43 62L57 62L60 76L40 76Z',trim)+l('M45 76L43 93M55 76L57 93',GS,5);
+return{
+soldier:legs()+ribs()+skull(50,29)+l('M39 47L28 58L31 66',BN)+l('M61 47L73 55',BN)+p('M72 57L86 24L91 22L89 29L76 59Z',RU)+l('M68 52L81 60',IR,3),
+shield:legs()+ribs()+skull(50,27,1.05)+l('M62 47L76 58',BN)+p('M18 38L34 30L52 36L52 74L35 92L18 74Z',IR)+p('M24 43L35 38L46 43L46 70L35 82L24 70Z','#5b4d80')+skull(35,57,.62),
+hound:l('M30 60L22 76L28 90M40 62L37 78L43 90M66 60L62 76L68 90M76 58L82 76L88 90',BN,4)+l('M28 56Q52 46 72 54',BD,5)+l('M38 53Q36 66 44 70M48 51Q47 65 55 68M58 51Q58 63 64 66',BN,3)+l('M74 54Q88 46 92 32',BN,3)+p('M6 46L22 36L36 40L38 52L28 58L22 52L8 56Z',BN)+c(26,45,3,'#120c1f')+c(26,45,1.4,VI,'none')+p('M24 37L28 24L33 39Z',BN)+'<path d="M9 52l3 5 3-5 3 5 3-5" fill="none" stroke="#120c1f" stroke-width="1.5"/>',
+drake:p('M42 50L8 14L18 40L4 40L20 54L10 62L40 62Z','#5b3f8f')+p('M58 50L92 14L82 40L96 40L80 54L90 62L60 62Z','#5b3f8f')+l('M42 50L8 14L20 54M58 50L92 14L80 54',BN,3)+l('M40 74L32 90M60 74L68 90',BN,6)+l('M50 74Q52 92 76 92L86 82',BN,4)+p('M38 48Q50 40 62 48L60 74Q50 80 40 74Z',IR)+l('M42 54Q50 60 58 54M42 62Q50 68 58 62',BN,3)+p('M36 24L30 6L44 18L56 18L70 6L64 24L60 40L50 48L40 40Z',BN)+c(44,29,3.2,VI)+c(56,29,3.2,VI),
+archer:legs()+ribs()+p('M34 34C34 6 66 6 66 34L70 50L58 40L42 40L30 50Z',CL)+skull(50,29,.85)+l('M39 47L24 50',BN)+l('M22 18Q2 50 22 82',RU,5)+l('M22 18L22 82',VI,1)+l('M61 47L46 56L30 50',BN)+l('M12 50L46 50',BD,2)+p('M5 50L15 45L15 55Z',VI),
+lich:p('M34 42Q50 34 66 42L76 93L64 86L56 94L48 86L38 94L32 86L24 93Z',CL)+p('M44 44L56 44L60 80L40 80Z','#5b4296')+p('M32 34L28 4L42 16L50 2L58 16L72 4L68 34L60 42L40 42Z',IR)+skull(50,28,.95)+l('M62 50L76 58',BN)+l('M80 22L76 92',RU,4)+c(81,19,9,VI)+c(78,16,3,'#f0dcff','none'),
+king:p('M30 40Q50 30 70 40L88 90L72 84L66 94L50 86L34 94L28 84L12 90Z','#3b1f63')+legs()+p('M36 42L64 42L58 70L42 70Z',IR)+l('M42 50Q50 56 58 50M43 58Q50 63 57 58',BN,3)+skull(50,30,1.15)+p('M34 18L32 0L42 9L50 -1L58 9L68 0L66 18Q50 12 34 18Z',GS)+c(50,12,3,VI)+l('M36 48L24 60',BN,5)+l('M64 48L76 56',BN,5)+p('M75 62L75 14L81 4L87 14L87 62Z','#8d86a8')+l('M68 62L94 62',IR,5)+l('M81 64L81 76',RU,4),
+squire:wings(48,.82)+body()+head(50,31,GD)+l('M39 46L27 58',WH,5)+l('M61 46L73 54',WH,5)+p('M71 56L86 24L92 20L90 28L76 59Z',GL)+l('M68 51L80 60',GD,3)+c(27,60,13,GD)+c(27,60,6,GL),
+guard:wings(46,.75,'#dfe7fb')+body('#d9e2f5')+head(50,28,'#cfd8ee')+p('M37 24Q50 6 63 24L63 30L56 22L44 22L37 30Z',GD)+l('M62 46L74 60',WH,6)+p('M34 34L56 56L34 94L12 56Z',GD)+p('M34 43L48 57L34 82L20 57Z',GL)+'<path d="M28 56L38 48M27 65L43 52" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>',
+lancer:wing(44,46,-1,1.05)+wing(46,54,-1,.8,'#dfe7fb')+body()+head(52,30,'#f7e3a1')+p('M42 26Q52 10 66 16L60 22L62 28L54 20Z',GD)+l('M18 86L86 20',GS,5)+p('M82 14L98 6L90 24L86 24L82 20Z',GL)+l('M39 46L40 64',WH,5)+l('M61 46L68 38',WH,5),
+hawk:p('M44 46C30 18 12 14 2 16C10 24 6 28 14 32C8 36 14 44 22 44C18 50 28 56 40 54Z',WH)+p('M56 46C70 18 88 14 98 16C90 24 94 28 86 32C92 36 86 44 78 44C82 50 72 56 60 54Z',WH)+'<path d="M12 24L38 44M88 24L62 44M18 36L36 48M82 36L64 48" stroke="#b9c8ee" stroke-width="2"/>'+p('M40 66L30 90L44 80L50 92L56 80L70 90L60 66Z',GD)+p('M40 44Q50 34 60 44L62 66Q50 78 38 66Z',GD)+c(50,32,13,WH)+p('M50 33L60 36L50 48L47 38Z',GS)+c(45,29,2.6,BL)+p('M40 22L34 8L48 19Z',GD)+l('M43 74L40 86M57 74L60 86',GS,4),
+prism:wings(46,.8,'#e8f6ff')+body(WH,GL)+head(50,31,'#e9eef9')+l('M39 46L24 50',WH,5)+l('M22 16Q0 50 22 84',GD,5)+l('M22 16L22 84','#fff',1)+l('M61 46L46 55L30 50',WH,5)+l('M14 50L48 50',GS,2.5)+p('M2 50L14 42L22 50L14 58Z',GL),
+sage:wings(44,.7,'#efe9ff')+p('M40 40L60 40L72 92L28 92Z',WH)+p('M46 42L54 42L58 92L42 92Z',GD)+head(50,29,'#f3f3f3')+p('M38 27L44 8L50 18L56 8L62 27Q50 18 38 27Z',GD)+l('M60 48L74 56',WH,6)+l('M40 48L28 58',WH,6)+c(80,50,10,GL)+c(77,47,3.5,'#fff','none')+'<path d="M80 34v-6M94 44l5-3M92 62l5 4M80 66v6" stroke="#8fdcff" stroke-width="2.5" stroke-linecap="round"/>',
+monarch:wing(42,44,-1,1.18)+wing(58,44,1,1.18)+wing(43,60,-1,.85,'#dfe7fb')+wing(57,60,1,.85,'#dfe7fb')+body()+p('M36 42L44 66L34 92L30 60Z',GD)+p('M64 42L56 66L66 92L70 60Z',GD)+head(50,30,'#fff1c2')+p('M36 20L30 3L43 12L50 -2L57 12L70 3L64 20Q50 13 36 20Z',GD)+c(50,12,3,GL)+l('M39 46L26 58',WH,6)+l('M61 46L76 56',WH,6)+p('M76 58L76 10L81 1L86 10L86 58Z',GL)+l('M70 58L92 58',GD,5)+l('M81 60L81 74',GS,4)
+};})();
+const figure=t=>`<svg viewBox="-2 -6 104 104" aria-hidden="true">${ART[t]}</svg>`;
+
+const $=id=>document.getElementById(id);
+const NAME=['Bone army','Skyborn'];
+let tut=false,tutSkipSpell=false,tutDone=0,G=null,H=0,level='normal',sel=null,pend=null,spell=null,busy=true,log=[],gameId=0,flash={},trail=[];
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let sd=1;const rnd=()=>(sd=sd*16807%2147483647)/2147483647;
+const store={get(){try{return JSON.parse(localStorage.getItem('ccmd')||'{}')}catch(e){return{}}},set(v){try{localStorage.setItem('ccmd',JSON.stringify(v))}catch(e){}}};
+{const s=store.get();H=s.H||0;level=s.level||'normal';}
+const goalName=(p,s)=>{const o=G.own[p];return(o===s?'Defend ':o===-1?'Take ':'Attack ')+CNAME[p].toLowerCase()+' crystal';};
+const unit=id=>G.p.find(p=>p.id===id);
+const myTurn=()=>G&&G.win===null&&!busy&&G.side===H;
+const xy=x=>H?[6-C(x),R(x)]:[C(x),6-R(x)];
+function note(t){log.unshift(t);if(log.length>30)log.pop();}
+
+function newMatch(guided){if(guided)store.set({...store.get(),seen:1});tut=guided===true;tutSkipSpell=false;tutDone=0;if(tut)level='easy';gameId++;sd=1+Math.floor(Math.random()*2e9);const first=tut?H:(Math.random()<.5?0:1);G=newGame(first);log=[];flash={};trail=[];sel=pend=spell=null;
+ document.body.dataset.side=H;$('start').hidden=true;$('end').hidden=true;note(`${NAME[first]} moves first.`);busy=true;render();beginTurn();}
+async function beginTurn(){const me=gameId;if(G.win!==null)return finish();
+ if(G.side===H){busy=false;sel=pend=spell=null;note('Your turn.');render();return;}
+ busy=true;render();await wait(600);if(me!==gameId)return;
+ for(const a of plan(G,level,rnd)){if(G.win!==null)break;const ev=[];apply(G,a,ev);
+  if(a.k==='summon')note(`Rival summons a ${T[a.t].name}.`);else if(a.k==='spell')note(`Rival casts ${SPELLS[1-H][a.spell][0]}.`);
+  flashEv(ev);render();await wait(700);if(me!==gameId)return;}
+ await runFight(me);}
+function flashEv(ev){flash={};for(const e of ev){if(e.k==='hit'||e.k==='trap')flash[e.at]=`−${e.n}`;else if(e.k==='die')flash[e.at]='✕';else if(e.k==='rise')flash[e.at]='rises';else if(e.k==='spell'&&e.spell==='fire')flash[e.at]='🔥'.replace('🔥','fire');}}
+async function runFight(me){busy=true;sel=pend=spell=null;const side=G.side;
+ for(const id of order(G,side)){const p=unit(id);if(!p||G.win!==null)continue;const ev=[],before=p.at;actOne(G,p,ev);
+  trail=ev.filter(e=>e.k==='move').flatMap(e=>[e.from,...e.path]);
+  for(const e of ev){if(e.k==='strike')note(`${T[e.a].name} hits ${T[e.b].name}.`);if(e.k==='die')note(`${T[e.t].name} falls.`);if(e.k==='trap')note('A trap springs.');if(e.k==='take')note(`${NAME[e.s]} take the ${CNAME[CRY.indexOf(e.at)].toLowerCase()} crystal.`);}
+  flashEv(ev);if(ev.length){render();await wait(ev.some(e=>e.k==='strike'||e.k==='move')?520:150);}if(me!==gameId)return;}
+ flash={};trail=[];finishTurn(G);
+ render();await wait(300);beginTurn();}
+/* ---------- player ---------- */
+function commit(a){const ev=[];apply(G,a,ev);flashEv(ev);if(a.k==='summon')note(`You summon a ${T[a.t].name}.`);else if(a.k==='spell')note(`You cast ${SPELLS[H][a.spell][0]}.`);else note('Order changed.');
+ sel=a.k==='order'?a.id:null;pend=null;spell=null;render();if(G.win!==null)finish();}
+function clickCell(x){if(!myTurn())return;const p=at(G,x);
+ if(pend&&pend.at===null){if(homeCells(G,H).includes(x)){pend.at=x;render();return;}pend=null;}
+ if(spell){if(spellTargets(G,spell).includes(x))return commit({k:'spell',spell,at:x});spell=null;}
+ if(p&&T[p.t].s===H){sel=p.id;pend=null;}else sel=null;render();}
+$('board').addEventListener('click',e=>{const c=e.target.closest('.cell');if(c)clickCell(+c.dataset.x);});
+$('endturn').onclick=()=>{if(!myTurn())return;runFight(gameId);};
+$('menu').onclick=()=>{gameId++;busy=true;showStart();};
+
+/* ---------- drawing ---------- */
+function render(){if(!G)return;const me=myTurn(),home=me&&pend&&pend.at===null?homeCells(G,H):[],sp=me&&spell?spellTargets(G,spell):[];
+ let h='';for(let i=0;i<49;i++){const c=i%7,row=(i/7)|0,x=H?sq(6-c,row):sq(c,6-row),p=at(G,x),ci=CRY.indexOf(x);let cls='cell',inner='',label=`${'abcdefg'[C(x)]}${R(x)+1}`;
+  if((C(x)+R(x))%2)cls+=' alt';if(RUIN.has(x))cls+=' ruin';
+  if(ci>=0){const o=G.own[ci];cls+=' crystal'+(o>=0?' own'+o:'');inner+=`<i class="gem"></i><small class="cn">${CNAME[ci]}</small>`;label+=`, ${CNAME[ci]} crystal`;}
+  if(home.includes(x))cls+=' move';if(sp.includes(x))cls+=' target';
+  if(pend&&pend.at===x)cls+=' sel';
+  if(G.walls.some(w=>w.at===x)){const w=G.walls.find(w=>w.at===x);inner+=`<i class="wall s${w.side}"></i>`;}
+  if(G.traps.some(t=>t.at===x&&t.side===H))inner+='<i class="trap">⚑</i>';
+  if(flash[x])inner+=`<em class="fl">${flash[x]}</em>`;
+  if(trail.includes(x))cls+=' last';
+  const shown=p||(pend&&pend.at===x?{t:pend.t,hp:T[pend.t].hp,goal:pend.goal,ghost:1,id:-1}:null);
+  if(shown){const t=T[shown.t];label+=`, ${t.name}, ${shown.hp} health`;
+   inner+=`<span class="pc s${t.s}${shown.ghost?' ghost':''}">${figure(shown.t)}<em class="hp">${shown.hp}</em><em class="atk">${p?atkOf(p):t.a}</em>${shown.goal!==undefined&&shown.goal>=0?`<em class="gl">${'LMR'[shown.goal]}</em>`:''}${shown.boost?`<em class="tag">${shown.boost==='curse'?'cursed':'mended'}</em>`:''}</span>`;
+   if(shown.id===sel)cls+=' sel';}
+  h+=`<button class="${cls}" data-x="${x}" aria-label="${label}">${inner}</button>`;}
+ $('board').innerHTML=h+arrows();
+ const mySc=H?-G.sc:G.sc,pct=50+Math.max(-1,Math.min(1,mySc/CFG.win))*50;
+ $('fill').style.left=Math.min(50,pct)+'%';$('fill').style.width=Math.abs(pct-50)+'%';$('fill').className=mySc>=0?'me':'them';
+ $('scv').textContent=mySc===0?'Level':mySc>0?`You lead by ${mySc} of ${CFG.win}`:`Rival leads by ${-mySc} of ${CFG.win}`;
+ $('round').textContent=`Turn ${Math.max(1,G.turn[G.side])} of ${CFG.limit}`;
+ $('who').textContent=G.win!==null?'Match over':G.side===H?'Your turn':'Rival is moving';
+ $('stat').innerHTML=`<span><b>Energy</b> ${G.en[H]} / ${CFG.cap}</span><span><b>Crystals</b> ${G.own.filter(o=>o===H).length}</span><span><b>Summons</b> ${count(G,H)} / ${CFG.max}</span><span><b>Rival</b> energy ${G.en[1-H]}, crystals ${G.own.filter(o=>o===1-H).length}</span>`;
+ // info
+ let info='Summon something, or tap one of your summons to change its target.',btn='';const u=sel!==null?unit(sel):null;
+ if(spell){const sd=SPELLS[H][spell];info=`<b>${sd[0]}</b>: ${sd[2]} Tap a glowing square.`;}
+ else if(pend){const t=T[pend.t];if(pend.at===null)info=`<b>${t.name}</b>: ${t.desc} Tap a glowing square in your home area.`;
+  else{info=`<b>${t.name}</b> will go to:`;btn=[0,1,2].map(g=>`<button data-g="${g}" class="${pend.goal===g?'on':''}">${goalName(g,H)}</button>`).join('')+'<button data-ok="1" class="go">Summon</button>';}}
+ else if(u){const t=T[u.t];info=`<b>${t.name}</b> · attack ${atkOf(u)}, health ${u.hp}/${t.hp}. ${t.desc}<br>Orders left this turn: ${G.ordersLeft}.`;
+  if(me)btn=[0,1,2].map(g=>`<button data-o="${g}" class="${u.goal===g?'on':''}" ${u.goal===g||!G.ordersLeft?'disabled':''}>${goalName(g,H)}</button>`).join('');}
+ $('info').innerHTML=info;$('confirm').innerHTML=btn;
+ $('confirm').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{pend.goal=+b.dataset.g;render();});
+ const ok=$('confirm').querySelector('[data-ok]');if(ok)ok.onclick=()=>commit({k:'summon',t:pend.t,at:pend.at,goal:pend.goal});
+ $('confirm').querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>commit({k:'order',id:sel,goal:+b.dataset.o}));
+ $('spells').innerHTML=['fire','boost','wall','trap'].map(k=>{const d=SPELLS[H][k],okk=me&&spellTargets(G,k).length>0;return`<button data-s="${k}" class="${spell===k?'on':''}" ${okk?'':'disabled'} title="${d[2]}"><b>${d[0]}</b><small>${d[1]} energy</small></button>`;}).join('')+`<p class="fine">${G.spellUsed&&G.side===H?'Spell used this turn.':'One spell per turn.'}</p>`;
+ $('spells').querySelectorAll('button').forEach(b=>b.onclick=()=>{spell=spell===b.dataset.s?null:b.dataset.s;sel=pend=null;render();});
+ $('summons').innerHTML=KINDS[H].map(t=>`<button data-u="${t}" class="${pend&&pend.t===t?'on':''}" ${me&&canSummon(G,t)&&homeCells(G,H).length?'':'disabled'} title="${T[t].desc}">${figure(t)}<b>${T[t].name}</b><small>${T[t].cost} energy</small></button>`).join('');
+ $('summons').querySelectorAll('button').forEach(b=>b.onclick=()=>{const t=b.dataset.u;if(pend&&pend.t===t){pend=null;}else{pend={t,at:null,goal:1};}sel=null;spell=null;render();});
+ coach();$('endturn').disabled=!me;$('endturn').textContent='End turn: fight';$('log').innerHTML=log.map(t=>`<li>${t}</li>`).join('');}
+
+function coach(){const el=$('coach'),me=myTurn();document.querySelectorAll('.hl').forEach(x=>x.classList.remove('hl'));
+ if(!tut||!G||G.win!==null){el.hidden=true;return;}
+ const mine=G.p.filter(p=>T[p.t].s===H),hl=q=>document.querySelectorAll(q).forEach(x=>x.classList.add('hl'));
+ let n,t,extra='';
+ if(!me){n=6;t='<b>Watch the fight.</b> Each summon walks toward its crystal and attacks what it meets. You cannot move them now. Wait for your turn.';}
+ else if(G.turn[H]>=2&&!tutDone){n=7;t='<b>Your turn again.</b> Now you can <b>tap one of your summons</b> and pick a different crystal for it (you get 2 changes per turn). Or just summon more. When you feel ready, press End turn.';extra='<button id="cgot">Got it, hide the guide</button>';hl('.pc.s'+H);}
+ else if(!mine.length){
+  if(!pend){n=1;t='<b>Goal:</b> hold the 3 crystals (marked Left, Middle, Right). Each crystal you hold pushes the bar your way. First to 8 wins.<br><b>Step 1:</b> tap a summon card on the right (try the cheapest one).';hl('#summons button:not([disabled])');}
+  else if(pend.at===null){n=2;t='<b>Step 2:</b> tap one of the glowing dots on the bottom rows. That is where your summon will stand.';hl('.cell.move');}
+  else{n=3;t='<b>Step 3:</b> choose which crystal it should go to (L, M or R), then press <b>Summon</b>. The middle crystal is usually a good start.';hl('#confirm button');}}
+ else if(!G.spellUsed&&!tutSkipSpell){n=4;t='<b>Step 4 (optional): a spell.</b> You may cast one per turn. <i>Soul Fire</i> hurts enemies in a small area, a wall blocks a square, a trap hurts the first enemy that steps on it. Tap a spell, then a glowing square.';extra='<button id="cskip">Skip the spell</button>';hl('#spells button:not([disabled])');}
+ else{n=5;t='<b>Step 5:</b> press <b>End turn: fight</b>. Your summons will walk along the dashed lines and fight on their own. Then the rival does the same.';hl('#endturn');}
+ el.hidden=false;el.innerHTML=`<div class="bar"><b class="cs">Guide ${Math.min(n,7)} of 7</b><button id="cx">Close guide</button></div><p>${t}</p>${extra}`;
+ $('cx').onclick=()=>{tut=false;coach();};const g=$('cgot');if(g)g.onclick=()=>{tutDone=1;tut=false;coach();};const k=$('cskip');if(k)k.onclick=()=>{tutSkipSpell=true;render();};
+ if(me&&n===1)hl('#summons');}
+function arrows(){if(!G||G.win!==null)return'';let s='';const mine=G.p.filter(p=>T[p.t].s===H);
+ for(const p of mine){const path=route(G,p),[c0,r0]=xy(p.at),g=xy(CRY[p.goal]);
+  const[ce,re]=path.length?xy(path[path.length-1]):[c0,r0];
+  if(path.length)s+=`<line x1="${c0+.5}" y1="${r0+.5}" x2="${ce+.5}" y2="${re+.5}" class="ar${p.id===sel?' hot':''}"/>`;
+  if(p.id===sel)s+=`<circle cx="${g[0]+.5}" cy="${g[1]+.5}" r=".42" class="gc"/>`;}
+ return`<svg class="ov" viewBox="0 0 7 7" preserveAspectRatio="none" aria-hidden="true">${s}</svg>`;}
+
+function finish(){tut=false;store.set({...store.get(),seen:1});busy=true;render();const won=G.win===H;const why={scale:`${NAME[G.win]} pulled the Soul Scale to ${CFG.win}.`,limit:`Turn limit: ${NAME[G.win]} were ahead on the Soul Scale.`}[G.why]||'';
+ const e=$('end');e.hidden=false;e.innerHTML=`<div class="panel"><h2>${won?'Victory':'Defeat'}</h2><p>${why}</p><p>${Math.max(...G.turn)} turns.</p><button class="go" id="again">Play again</button> <button id="see">See the board</button> <button id="ch">Change army</button></div>`;
+ $('again').onclick=()=>newMatch();$('see').onclick=()=>e.hidden=true;$('ch').onclick=showStart;}
+function showStart(){$('end').hidden=true;const el=$('start');el.hidden=false;const opt=(k,v,cur,label,sub='')=>`<button data-${k}="${v}" class="${cur?'on':''}">${label}${sub?`<small>${sub}</small>`:''}</button>`;
+ el.innerHTML=`<div class="panel"><h1>Crystal Command</h1><p>Hold the crystals. Your summons fight on their own.</p>
+ <ol class="how"><li><b>Summon</b> a unit on your home squares and choose which crystal it goes to.</li><li><b>Cast one spell</b>: fire, curse or heal, a wall, or a hidden trap.</li><li><b>End turn.</b> Your summons walk and fight by themselves. Each crystal you hold pushes the Soul Scale your way. First to ${CFG.win} wins.</li></ol>
+ <h3>Your army</h3><div class="armies">${opt('a',0,H===0,`<span class="pc s0">${figure('soldier')}</span>Bone army`,'Rises again, curses, and bone walls.')}${opt('a',1,H===1,`<span class="pc s1">${figure('squire')}</span>Skyborn`,'Fast flyers, healing and glass walls.')}</div>
+ <h3>Rival</h3><div class="seg">${opt('l','easy',level==='easy','Easy','Makes mistakes')}${opt('l','normal',level==='normal','Normal','Plans ahead')}</div>
+ <p><button class="go" id="play">Play</button> <button id="learn">Guided first game</button></p></div>`;
+ el.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{H=+b.dataset.a;store.set({...store.get(),H,level});showStart();});
+ el.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{level=b.dataset.l;store.set({...store.get(),H,level});showStart();});
+ $('play').onclick=()=>newMatch(!store.get().seen);$('learn').onclick=()=>newMatch(true);}
+showStart();
+
+
+</script>
+
+</body></html>
